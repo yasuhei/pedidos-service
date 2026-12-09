@@ -22,4 +22,11 @@ public class EstoqueClient {
                 .retrieve()
                 .body(ProdutoResponse.class);
     }
+
+    public void repor(Long produtoId, int quantidade) {
+        restClient.post().uri("/produtos/{id}/repor", produtoId)
+                .body(new CompraRequest(quantidade))
+                .retrieve()
+                .toBodilessEntity();
+    }
 }

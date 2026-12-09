@@ -6,8 +6,8 @@ import br.com.yasuhei.pedidos_service.dto.ProdutoResponse;
 import br.com.yasuhei.pedidos_service.model.Pedido;
 import br.com.yasuhei.pedidos_service.repository.PedidoRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
+import java.util.ArrayList;
 import java.util.List;
 
 @Service
@@ -21,15 +21,27 @@ public class PedidoService {
         this.estoqueClient = estoqueClient;
     }
 
-    @Transactional
-    public Pedido criar(List<ItemRequest> itens) {
+     public Pedido criar(List<ItemRequest> itens) {
         Pedido pedido = new Pedido();
+        List<ItemRequest> baixados = new ArrayList<>();
 
-        for (ItemRequest item: itens) {
-            ProdutoResponse produto = estoqueClient.comprar(item.produtoId(), item.quantidade());
-            pedido.adicionarItem(produto.id(), item.quantidade(), produto.preco());
+        try {
+            for (ItemRequest item : itens) {
+                ProdutoResponse produto = estoqueClient.comprar(item.produtoId(), item.quantidade());
+                baixados.add(item);
+                pedido.adicionarItem(produto.id(), item.quantidade(), produto.preco());
+            }
+            return pedidoRepository.save(pedido);
+        } catch (RuntimeException e) {
+            for (ItemRequest item : baixados) {
+                try {
+                    estoqueClient.repor(item.produtoId(), item.quantidade());
+                } catch (RuntimeException erroDeCompensacao) {
+                    System.err.println("Falha ao repor produto " + item.produtoId());
+                }
+            }
+            throw e;
         }
-        return pedidoRepository.save(pedido);
     }
 
 }
